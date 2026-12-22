@@ -1,0 +1,456 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>InterviewAI — AI Mock Interview Practice</title>
+  <link rel="stylesheet" href="/css/styles.css" />
+</head>
+<body>
+  <header class="app-header">
+    <div class="container header-inner">
+      <div class="brand" role="banner">
+        <span class="brand-mark" aria-hidden="true">IA</span>
+        <div>
+          <span class="brand-name">InterviewAI</span>
+          <span class="brand-tag">Practice Platform</span>
+        </div>
+      </div>
+      <div class="header-actions">
+        <span id="session-badge" class="badge badge-muted hidden"></span>
+        <button id="btn-delete-session" type="button" class="btn btn-ghost btn-sm hidden">
+          Delete session data
+        </button>
+      </div>
+    </div>
+    <nav id="stepper" class="stepper hidden" aria-label="Interview setup progress">
+      <ol class="container stepper-list">
+        <li data-step="details"><span>1</span> Details</li>
+        <li data-step="upload"><span>2</span> Resume</li>
+        <li data-step="profile"><span>3</span> Review</li>
+        <li data-step="mode"><span>4</span> Mode</li>
+        <li data-step="interview"><span>5</span> Interview</li>
+        <li data-step="results"><span>6</span> Results</li>
+      </ol>
+    </nav>
+  </header>
+
+  <main class="container main-content">
+    <!-- Global status / error banner -->
+    <div id="global-alert" class="alert hidden" role="alert" aria-live="assertive">
+      <div class="alert-body">
+        <strong id="global-alert-title">Error</strong>
+        <p id="global-alert-message"></p>
+      </div>
+      <div class="alert-actions">
+        <button id="global-alert-action" type="button" class="btn btn-sm btn-secondary hidden"></button>
+        <button id="global-alert-close" type="button" class="btn btn-sm btn-ghost" aria-label="Dismiss message">✕</button>
+      </div>
+    </div>
+
+    <!-- Screen 1: Landing Page -->
+    <section id="screen-landing" class="screen">
+      <div class="hero card">
+        <p class="eyebrow">AI-POWERED INTERVIEW PRACTICE</p>
+        <h1>Practise interviews tailored to your role and resume</h1>
+        <p class="hero-copy">
+          Upload your PDF resume, review the extracted profile, choose text chat or an AI-generated
+          avatar video session, and get a transparent rubric-based practice score with actionable feedback.
+        </p>
+        <div class="hero-cta">
+          <button id="btn-start-journey" type="button" class="btn btn-primary btn-lg">
+            Start Mock Interview
+          </button>
+          <a href="/docs" class="btn btn-secondary btn-lg" target="_blank" rel="noopener">
+            Explore API Docs
+          </a>
+        </div>
+        <div class="feature-grid">
+          <article class="feature-card">
+            <h3>Resume-Aware Questions</h3>
+            <p>Questions adapt strictly to your uploaded experience, projects, and target role.</p>
+          </article>
+          <article class="feature-card">
+            <h3>Text &amp; Avatar Modes</h3>
+            <p>Practise in interactive text chat or connect a verified Beyond Presence avatar.</p>
+          </article>
+          <article class="feature-card">
+            <h3>Transparent Rubric</h3>
+            <p>Server-calculated 0–100 score across relevance, knowledge, reasoning, clarity, and evidence.</p>
+          </article>
+        </div>
+        <p class="privacy-note">
+          <strong>Privacy &amp; Fair Use:</strong> Scores are practice estimates — not hiring decisions
+          or psychometric assessments. Uploaded PDFs are deleted immediately after text extraction by default,
+          and you can delete your session data at any time. Text is sent to Groq (and audio/video to
+          Beyond Presence only if you consent and enable video mode).
+        </p>
+      </div>
+    </section>
+
+    <!-- Screen 2: Candidate Details -->
+    <section id="screen-details" class="screen hidden" aria-labelledby="heading-details">
+      <div class="card narrow">
+        <h2 id="heading-details">Tell us about your target role</h2>
+        <p class="muted">We'll create a private interview session tied exclusively to your browser token.</p>
+        <form id="form-details" novalidate>
+          <div class="field">
+            <label for="input-name">Your name <span class="required">*</span></label>
+            <input id="input-name" name="candidate_name" type="text" maxlength="120" required
+                   autocomplete="name" placeholder="e.g., Priya Sharma" />
+          </div>
+          <div class="field">
+            <label for="input-role">Target role <span class="required">*</span></label>
+            <input id="input-role" name="target_role" type="text" maxlength="160" required
+                   placeholder="e.g., Python Developer, Data Analyst, Frontend Developer" />
+          </div>
+          <div class="field">
+            <label for="input-role-desc">Optional role description / job focus</label>
+            <textarea id="input-role-desc" name="role_description" rows="4" maxlength="1200"
+                      placeholder="Paste key responsibilities or focus areas (optional)..."></textarea>
+          </div>
+          <div class="form-actions">
+            <button type="button" class="btn btn-ghost" data-go="landing">Back</button>
+            <button type="submit" id="btn-create-session" class="btn btn-primary">
+              Continue to Resume Upload
+            </button>
+          </div>
+        </form>
+      </div>
+    </section>
+
+    <!-- Screen 3: Resume Upload -->
+    <section id="screen-upload" class="screen hidden" aria-labelledby="heading-upload">
+      <div class="card narrow">
+        <h2 id="heading-upload">Upload your resume (PDF)</h2>
+        <p class="muted">
+          Requirements: Text-based <strong>.pdf</strong> file only, maximum <strong>5 MB</strong>.
+          Scanned/image-only or password-protected PDFs are not supported in the MVP.
+        </p>
+        <form id="form-upload">
+          <div id="dropzone" class="dropzone" tabindex="0" role="button" aria-label="Select or drop a PDF resume">
+            <input id="input-resume" type="file" accept=".pdf,application/pdf" class="sr-only" />
+            <p class="dropzone-title">Drop your PDF resume here, or <span class="link-like">browse files</span></p>
+            <p id="selected-file-label" class="muted">No file selected</p>
+          </div>
+          <div id="upload-progress-wrap" class="progress-wrap hidden" aria-live="polite">
+            <div class="progress-label">
+              <span id="upload-status-text">Uploading and analysing resume with AI...</span>
+            </div>
+            <div class="progress-bar"><div class="progress-fill indeterminate"></div></div>
+          </div>
+          <div class="form-actions">
+            <button type="button" class="btn btn-ghost" data-go="details">Back</button>
+            <button type="submit" id="btn-upload-resume" class="btn btn-primary" disabled>
+              Analyse Resume
+            </button>
+          </div>
+        </form>
+      </div>
+    </section>
+
+    <!-- Screen 4: Resume Analysis Preview / Edit (FR-09) -->
+    <section id="screen-profile" class="screen hidden" aria-labelledby="heading-profile">
+      <div class="card">
+        <div class="section-header">
+          <div>
+            <h2 id="heading-profile">Review extracted resume profile</h2>
+            <p class="muted">
+              Check for extraction mistakes before we generate your interview plan.
+              <span id="profile-filename" class="badge badge-muted"></span>
+            </p>
+          </div>
+          <button type="button" class="btn btn-secondary btn-sm" data-go="upload">
+            Upload different PDF
+          </button>
+        </div>
+
+        <form id="form-profile">
+          <div class="field">
+            <label for="profile-summary">Summary</label>
+            <textarea id="profile-summary" rows="3"></textarea>
+          </div>
+          <div class="two-col">
+            <div class="field">
+              <label for="profile-skills">Skills (comma-separated)</label>
+              <textarea id="profile-skills" rows="3"></textarea>
+            </div>
+            <div class="field">
+              <label for="profile-tools">Tools &amp; technologies (comma-separated)</label>
+              <textarea id="profile-tools" rows="3"></textarea>
+            </div>
+          </div>
+          <div class="two-col">
+            <div class="field">
+              <label for="profile-certs">Certifications (one per line)</label>
+              <textarea id="profile-certs" rows="2"></textarea>
+            </div>
+            <div class="field">
+              <label for="profile-achievements">Achievements (one per line)</label>
+              <textarea id="profile-achievements" rows="2"></textarea>
+            </div>
+          </div>
+          <div class="profile-preview-grid">
+            <div class="sub-card">
+              <h3>Experience</h3>
+              <ul id="profile-experience-list" class="clean-list"></ul>
+            </div>
+            <div class="sub-card">
+              <h3>Projects</h3>
+              <ul id="profile-projects-list" class="clean-list"></ul>
+            </div>
+            <div class="sub-card">
+              <h3>Education</h3>
+              <ul id="profile-education-list" class="clean-list"></ul>
+            </div>
+            <div class="sub-card">
+              <h3>Areas to verify in interview</h3>
+              <ul id="profile-verify-list" class="clean-list"></ul>
+            </div>
+          </div>
+          <div class="form-actions">
+            <button type="button" id="btn-save-profile" class="btn btn-secondary">
+              Save Edits
+            </button>
+            <button type="button" id="btn-continue-mode" class="btn btn-primary">
+              Looks Good — Choose Mode
+            </button>
+          </div>
+        </form>
+      </div>
+    </section>
+
+    <!-- Screen 5: Interview Mode & Plan Options -->
+    <section id="screen-mode" class="screen hidden" aria-labelledby="heading-mode">
+      <div class="card">
+        <h2 id="heading-mode">Choose your interview mode</h2>
+        <p class="muted">We'll generate a personalized question plan covering introduction, role knowledge, projects, problem-solving, and behavioural questions.</p>
+
+        <div class="mode-grid" role="radiogroup" aria-label="Interview mode">
+          <label class="mode-card selected" id="card-mode-text">
+            <input type="radio" name="interview_mode" value="text" checked />
+            <div class="mode-header">
+              <strong>Text Interview</strong>
+              <span class="badge badge-success">Recommended MVP</span>
+            </div>
+            <p class="muted">Interactive chat with role-aware questions, optional follow-ups, and instant answer saving.</p>
+          </label>
+
+          <label class="mode-card" id="card-mode-video">
+            <input type="radio" name="interview_mode" value="video" />
+            <div class="mode-header">
+              <strong>Video Interview</strong>
+              <span class="badge badge-info">AI-generated avatar</span>
+            </div>
+            <p class="muted">Powered by Beyond Presence adapter when configured. Always supports switching back to text mode.</p>
+            <p id="video-status-note" class="small-note muted"></p>
+          </label>
+        </div>
+
+        <div id="video-consent-box" class="consent-box hidden">
+          <label class="checkbox-label">
+            <input id="input-video-consent" type="checkbox" />
+            <span>
+              I understand this avatar is <strong>AI-generated</strong> and consent to transmitting audio/video
+              and transcript data to the configured avatar provider.
+            </span>
+          </label>
+        </div>
+
+        <div class="two-col plan-options">
+          <div class="field">
+            <label for="select-num-questions">Number of questions</label>
+            <select id="select-num-questions">
+              <option value="4">4 questions (Quick practice)</option>
+              <option value="6" selected>6 questions (Standard)</option>
+              <option value="8">8 questions (Deep dive)</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="select-difficulty">Target difficulty</label>
+            <select id="select-difficulty">
+              <option value="easy">Easy (Foundational)</option>
+              <option value="medium" selected>Medium (Balanced)</option>
+              <option value="hard">Hard (Challenging)</option>
+            </select>
+          </div>
+        </div>
+
+        <div id="plan-loading" class="progress-wrap hidden" aria-live="polite">
+          <div class="progress-label">Generating tailored interview plan from your resume...</div>
+          <div class="progress-bar"><div class="progress-fill indeterminate"></div></div>
+        </div>
+
+        <div class="form-actions">
+          <button type="button" class="btn btn-ghost" data-go="profile">Back</button>
+          <button type="button" id="btn-generate-and-start" class="btn btn-primary btn-lg">
+            Start Interview
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Screen 6: Interview Room -->
+    <section id="screen-interview" class="screen hidden" aria-labelledby="heading-interview">
+      <div class="card">
+        <div class="interview-top">
+          <div>
+            <h2 id="heading-interview">Interview Room</h2>
+            <p class="muted">
+              <span id="interview-mode-badge" class="badge badge-info">Text Mode</span>
+              <span id="interview-counter" class="badge badge-muted">Question 1 of 6</span>
+              <span id="followup-counter" class="badge badge-muted"></span>
+            </p>
+          </div>
+          <div class="interview-top-actions">
+            <button id="btn-switch-to-text" type="button" class="btn btn-secondary btn-sm hidden">
+              Switch to Text Mode
+            </button>
+            <button id="btn-end-interview" type="button" class="btn btn-danger btn-sm">
+              End &amp; Evaluate
+            </button>
+          </div>
+        </div>
+
+        <div class="progress-bar" role="progressbar" id="interview-progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+          <div id="interview-progress-fill" class="progress-fill" style="width: 0%"></div>
+        </div>
+
+        <!-- Optional Beyond Presence Avatar Panel -->
+        <div id="video-avatar-panel" class="avatar-panel hidden">
+          <div class="avatar-header">
+            <div class="avatar-badge">AI-generated interviewer avatar (Beyond Presence)</div>
+            <div id="recording-indicator" class="recording-dot hidden">● Live audio/video session</div>
+          </div>
+          <div id="avatar-frame-wrap" class="avatar-frame-wrap hidden">
+            <iframe
+              id="avatar-iframe"
+              title="Beyond Presence AI interviewer avatar"
+              allow="camera; microphone; fullscreen; autoplay; display-capture"
+              allowfullscreen
+            ></iframe>
+          </div>
+          <p id="avatar-panel-status" class="avatar-status-text">Initializing avatar session...</p>
+          <a id="avatar-open-tab" href="#" target="_blank" rel="noopener" class="btn btn-secondary btn-sm hidden">
+            Open avatar in new tab
+          </a>
+        </div>
+
+        <!-- Conversation transcript -->
+        <div id="chat-history" class="chat-history" aria-live="polite"></div>
+
+        <!-- Current question card -->
+        <div id="current-question-card" class="question-card">
+          <div class="question-meta">
+            <span id="current-question-category" class="badge badge-info">Introduction</span>
+            <span id="current-question-difficulty" class="badge badge-muted">medium</span>
+            <span id="current-followup-tag" class="badge badge-warning hidden">Follow-up</span>
+          </div>
+          <p id="current-question-text" class="question-text">Loading question...</p>
+        </div>
+
+        <!-- Answer composer -->
+        <form id="form-answer" class="answer-form">
+          <label for="input-answer">Your answer</label>
+          <textarea id="input-answer" rows="5" maxlength="5000"
+                    placeholder="Type a clear, structured answer. Concrete examples from your projects or experience help!"></textarea>
+          <div class="answer-footer">
+            <span id="answer-char-count" class="small-note muted">0 / 5000 characters</span>
+            <div class="answer-buttons">
+              <span id="answer-saving-indicator" class="small-note muted hidden">Saving &amp; analysing...</span>
+              <button type="submit" id="btn-submit-answer" class="btn btn-primary">
+                Submit Answer
+              </button>
+            </div>
+          </div>
+        </form>
+
+        <!-- Finished prompt -->
+        <div id="interview-finished-banner" class="finished-banner hidden">
+          <h3>You've answered all planned questions!</h3>
+          <p class="muted">Click below to run the rubric evaluation and generate your full feedback report.</p>
+          <button type="button" id="btn-complete-report" class="btn btn-primary btn-lg">
+            Generate Evaluation Report
+          </button>
+        </div>
+
+        <div id="eval-loading" class="progress-wrap hidden" aria-live="polite">
+          <div class="progress-label">Evaluating your answers against the scoring rubric...</div>
+          <div class="progress-bar"><div class="progress-fill indeterminate"></div></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Screen 7: Results Page -->
+    <section id="screen-results" class="screen hidden" aria-labelledby="heading-results">
+      <div class="card">
+        <div class="results-header">
+          <div>
+            <p class="eyebrow">PRACTICE EVALUATION REPORT</p>
+            <h2 id="heading-results">Your Interview Feedback</h2>
+            <p id="results-disclaimer" class="small-note muted"></p>
+          </div>
+          <div class="score-ring" aria-label="Overall practice score">
+            <span id="results-score-value" class="score-value">--</span>
+            <span class="score-max">/ 100</span>
+            <span id="results-score-label" class="badge badge-info">--</span>
+          </div>
+        </div>
+
+        <div class="results-actions">
+          <button id="btn-download-pdf" type="button" class="btn btn-primary">Download PDF Report</button>
+          <button id="btn-retry-eval" type="button" class="btn btn-secondary">Regenerate Report</button>
+          <button id="btn-new-interview" type="button" class="btn btn-ghost">Start New Interview</button>
+        </div>
+
+        <div class="two-col results-grid">
+          <div class="sub-card">
+            <h3>Weighted Rubric Dimensions</h3>
+            <div id="dimension-bars" class="bar-list"></div>
+          </div>
+          <div class="sub-card">
+            <h3>Category Breakdown</h3>
+            <div id="category-bars" class="bar-list"></div>
+          </div>
+        </div>
+
+        <div class="two-col results-grid">
+          <div class="sub-card">
+            <h3>Key Strengths</h3>
+            <ul id="results-strengths" class="clean-list"></ul>
+          </div>
+          <div class="sub-card">
+            <h3>Areas for Improvement</h3>
+            <ul id="results-improvements" class="clean-list"></ul>
+          </div>
+        </div>
+
+        <div class="two-col results-grid">
+          <div class="sub-card">
+            <h3>Suggested Topics to Practise</h3>
+            <ul id="results-recommendations" class="clean-list"></ul>
+          </div>
+          <div class="sub-card">
+            <h3>Concise Preparation Plan</h3>
+            <ol id="results-prep-plan" class="clean-list ordered"></ol>
+          </div>
+        </div>
+
+        <div class="sub-card">
+          <h3>Question-by-Question Feedback</h3>
+          <div id="results-questions" class="qa-feedback-list"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="app-footer">
+    <div class="container">
+      <p>InterviewAI — Mock Interview Practice Aid. Scores are estimates for learning, not hiring decisions.</p>
+    </div>
+  </footer>
+
+  <script src="/js/api.js"></script>
+  <script src="/js/app.js"></script>
+</body>
+</html>
